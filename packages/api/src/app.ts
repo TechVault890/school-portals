@@ -19,7 +19,9 @@ export function createApp(): Application {
   );
   app.use(express.json({ limit: '1mb' }));
 
-  app.use('/api', ...routers);
+  for (const { path, router } of routers) {
+    app.use(`/api${path}`, router);
+  }
 
   app.use(errorHandler);
 
