@@ -8,6 +8,8 @@ import { CoursesPage } from './pages/CoursesPage';
 import { StudentsPage } from './pages/StudentsPage';
 import { EnrollmentsPage } from './pages/EnrollmentsPage';
 import { GradesPage } from './pages/GradesPage';
+import { InvoicesPage } from './pages/InvoicesPage';
+import { PaymentsPage } from './pages/PaymentsPage';
 
 export default function App() {
   return (
@@ -26,6 +28,8 @@ export default function App() {
                 <Route path="students" element={<StudentsPage />} />
                 <Route path="enrollments" element={<EnrollmentsPage />} />
                 <Route path="grades" element={<GradesPage />} />
+                <Route path="invoices" element={<InvoicesPage />} />
+                <Route path="payments" element={<PaymentsPage />} />
               </Routes>
             </ProtectedRoute>
           </Layout>

@@ -86,6 +86,18 @@ CREATE POLICY tenant_isolation ON "grades"
   USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
   WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
 
+CREATE POLICY tenant_isolation ON "invoices"
+  USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+  WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+
+CREATE POLICY tenant_isolation ON "payments"
+  USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+  WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+
+CREATE POLICY tenant_isolation ON "mpesa_transactions"
+  USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+  WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+
 -- Audit log: append-only. The app role may INSERT and SELECT within its tenant,
 -- but never UPDATE or DELETE (no grants + immutability trigger below).
 CREATE POLICY tenant_isolation ON "audit_logs"
@@ -111,6 +123,9 @@ ALTER TABLE "courses"         ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "students"        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "enrollments"     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "grades"          ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "invoices"        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "payments"        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "mpesa_transactions" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "audit_logs"      ENABLE ROW LEVEL SECURITY;
 
 -- ─────────────────────────── Audit immutability ───────────────────────────

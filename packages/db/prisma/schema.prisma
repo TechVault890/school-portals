@@ -110,6 +110,9 @@ model Tenant {
   students      Student[]
   enrollments   Enrollment[]
   grades        Grade[]
+  invoices      Invoice[]
+  payments      Payment[]
+  mpesaTx       MpesaTransaction[]
 
   @@index([status])
 }
@@ -355,6 +358,7 @@ model Student {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   enrollments Enrollment[]
+  invoices    Invoice[]
 
   @@unique([tenantId, admissionNo])
   @@index([tenantId])
@@ -397,4 +401,78 @@ model Grade {
   @@index([tenantId])
   @@index([enrollmentId])
   @@map("grades")
+}
+
+// ─────────────────────────────── Fees / payments ───────────────────────────────
+
+model Invoice {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  studentId   String   @map("student_id") @db.Uuid
+  invoiceNo   String   @map("invoice_no")
+  description String
+  amountCents BigInt   @default(0) @map("amount_cents") // integer cents, KES
+  currency    String   @default("KES")
+  status      String   @default("unpaid") // unpaid, partially_paid, paid, voided, overdue
+  dueDate     DateTime @map("due_date")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student   Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  payments  Payment[]
+
+  @@unique([tenantId, invoiceNo])
+  @@index([tenantId])
+  @@index([studentId])
+  @@index([status])
+  @@map("invoices")
+}
+
+model Payment {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  invoiceId    String   @map("invoice_id") @db.Uuid
+  amountCents  BigInt   @default(0) @map("amount_cents") // integer cents, KES
+  currency     String   @default("KES")
+  method       String   // mpesa, cash, bank_transfer, card
+  reference    String?  // M-Pesa checkout request ID, receipt, etc.
+  status       String   @default("pending") // pending, completed, failed, refunded
+  paidAt       DateTime? @map("paid_at")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invoice   Invoice   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  mpesaTx   MpesaTransaction[]
+
+  @@index([tenantId])
+  @@index([invoiceId])
+  @@index([status])
+  @@map("payments")
+}
+
+model MpesaTransaction {
+  id                 String   @id @default(uuid()) @db.Uuid
+  tenantId           String   @map("tenant_id") @db.Uuid
+  paymentId          String   @map("payment_id") @db.Uuid
+  checkoutRequestId  String   @map("checkout_request_id")
+  merchantRequestId  String   @map("merchant_request_id")
+  phoneNumber        String   @map("phone_number")
+  amountCents        BigInt   @default(0) @map("amount_cents")
+  resultCode         String?
+  resultDesc         String?   @map("result_desc")
+  mpesaReceiptNumber String?   @map("mpesa_receipt_number")
+  transactionDate    DateTime? @map("transaction_date")
+  callbackReceived   Boolean   @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  tenant    Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  payment   Payment       @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, checkoutRequestId])
+  @@index([tenantId])
+  @@index([phoneNumber])
+  @@map("mpesa_transactions")
 }

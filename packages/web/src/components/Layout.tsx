@@ -19,6 +19,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { path: '/students', label: 'Students' },
     { path: '/enrollments', label: 'Enrollments' },
     { path: '/grades', label: 'Grades' },
+    { path: '/invoices', label: 'Invoices' },
+    { path: '/payments', label: 'Payments' },
   ];
 
   return (
