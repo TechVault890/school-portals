@@ -1,0 +1,315 @@
+// School Portals — Prisma schema (Phase 0 foundation).
+//
+// Tenancy model: shared PostgreSQL with `tenant_id` on every tenant-scoped
+// table. Row-Level Security (see prisma/rls/policies.sql) enforces isolation at
+// the database level; the application also scopes every query by tenant. The
+// runtime connects as a low-privilege role (DATABASE_APP_URL) that is subject
+// to RLS, while migrations run as the admin/owner role (DATABASE_ADMIN_URL).
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────── Enums ───────────────────────────────
+
+enum Role {
+  STUDENT
+  APPLICANT
+  LECTURER
+  HOD
+  REGISTRAR
+  ADMISSIONS
+  FINANCE
+  WELFARE
+  LIBRARIAN
+  COLLEGE_ADMIN
+  PLATFORM_SUPER_ADMIN
+  PARENT
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+  REVOKED
+}
+
+enum SessionStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+enum MfaType {
+  TOTP
+  RECOVERY_CODE
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  SUSPENDED
+  CANCELLED
+}
+
+enum ConsentKind {
+  TERMS
+  PRIVACY
+  DATA_PROCESSING
+  GUARDIAN
+  MARKETING
+}
+
+enum AuditSeverity {
+  INFO
+  NOTICE
+  WARNING
+  CRITICAL
+}
+
+// ─────────────────────────── Tenancy / platform ───────────────────────────
+
+model Tenant {
+  id          String   @id @default(uuid()) @db.Uuid
+  slug        String   @unique
+  name        String
+  legalName   String?
+  status      String   @default("active")
+  locale      String   @default("en-KE")
+  timezone    String   @default("Africa/Nairobi")
+  branding    Json?
+  settings    Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  memberships   Membership[]
+  sessions      Session[]
+  refreshTokens RefreshToken[]
+  mfaFactors    MfaFactor[]
+  auditLogs     AuditLog[]
+  consents      ConsentRecord[]
+  subscriptions Subscription[]
+  featureFlags  FeatureFlag[]
+  usageRecords  UsageRecord[]
+
+  @@index([status])
+}
+
+model Subscription {
+  id         String             @id @default(uuid()) @db.Uuid
+  tenantId   String             @unique @map("tenant_id") @db.Uuid
+  plan       String
+  status     SubscriptionStatus @default(TRIAL)
+  priceCents BigInt             @default(0)
+  currency   String             @default("KES")
+  seats      Int?
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("subscriptions")
+}
+
+model FeatureFlag {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  key       String
+  enabled   Boolean  @default(false)
+  config    Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, key])
+  @@index([tenantId])
+  @@map("feature_flags")
+}
+
+model UsageRecord {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  metric     String
+  value      BigInt   @default(0)
+  periodStart DateTime
+  periodEnd   DateTime
+  createdAt  DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, metric, periodStart])
+  @@map("usage_records")
+}
+
+// ─────────────────────────────── Identity ───────────────────────────────
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  email        String     @unique
+  phone        String?
+  passwordHash String
+  status       UserStatus @default(PENDING)
+  emailVerifiedAt DateTime?
+  phoneVerifiedAt DateTime?
+  lastLoginAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  deletedAt    DateTime?
+
+  memberships   Membership[]
+  sessions      Session[]
+  refreshTokens RefreshToken[]
+  mfaFactors    MfaFactor[]
+  auditLogs     AuditLog[]   @relation("AuditActor")
+  consents      ConsentRecord[]
+
+  @@index([status])
+  @@map("users")
+}
+
+// Membership binds a global User to a Tenant with a role. Tenant-scoped + RLS.
+model Membership {
+  id        String           @id @default(uuid()) @db.Uuid
+  tenantId  String           @map("tenant_id") @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  role      Role
+  status    MembershipStatus @default(INVITED)
+  title     String?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  revokedAt DateTime?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId, role])
+  @@index([tenantId])
+  @@index([userId])
+  @@map("memberships")
+}
+
+model Session {
+  id         String        @id @default(uuid()) @db.Uuid
+  tenantId   String        @map("tenant_id") @db.Uuid
+  userId     String        @map("user_id") @db.Uuid
+  status     SessionStatus @default(ACTIVE)
+  ip         String?
+  userAgent  String?
+  deviceLabel String?
+  createdAt  DateTime      @default(now())
+  lastSeenAt DateTime      @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokens RefreshToken[]
+
+  @@index([tenantId, userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+// Rotating refresh tokens with reuse detection. Only the hash is stored.
+model RefreshToken {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  sessionId   String    @map("session_id") @db.Uuid
+  tokenHash   String    @unique
+  familyId    String    @map("family_id") @db.Uuid
+  replacedById String?  @map("replaced_by_id") @db.Uuid
+  reusedAt    DateTime?
+  expiresAt   DateTime
+  createdAt   DateTime  @default(now())
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, userId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model MfaFactor {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  type        MfaType
+  secret      String
+  confirmedAt DateTime?
+  disabledAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, userId])
+  @@map("mfa_factors")
+}
+
+// ─────────────────────────────── Audit / consent ───────────────────────────────
+
+// Append-only, hash-chained audit log. No update/delete at the DB level (RLS +
+// a trigger enforce immutability). `prevHash` chains each tenant's entries.
+model AuditLog {
+  id         String        @id @default(uuid()) @db.Uuid
+  tenantId   String        @map("tenant_id") @db.Uuid
+  actorId    String?       @map("actor_id") @db.Uuid
+  action     String
+  severity   AuditSeverity @default(INFO)
+  targetType String?       @map("target_type")
+  targetId   String?       @map("target_id")
+  ip         String?
+  userAgent  String?
+  metadata   Json?
+  prevHash   String?       @map("prev_hash")
+  hash       String
+  createdAt  DateTime      @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  actor  User?  @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, action])
+  @@map("audit_logs")
+}
+
+model ConsentRecord {
+  id        String      @id @default(uuid()) @db.Uuid
+  tenantId  String      @map("tenant_id") @db.Uuid
+  userId    String      @map("user_id") @db.Uuid
+  kind      ConsentKind
+  granted   Boolean
+  version   String
+  source    String?
+  recordedAt DateTime   @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, userId, kind])
+  @@map("consent_records")
+}
