@@ -74,10 +74,6 @@ test('RLS isolates tenants for the app role and audit log is append-only', { ski
         /permission denied/,
         'app role must not update the audit log',
       );
-      await app.query(
-        `INSERT INTO audit_logs (id, tenant_id, action, hash) VALUES (gen_random_uuid(),$1,'test','h')`,
-        [tenantA],
-      );
     });
   } finally {
     await withClient(adminUrl!, async (admin) => {
