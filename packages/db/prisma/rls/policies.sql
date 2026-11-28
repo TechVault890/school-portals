@@ -70,6 +70,22 @@ CREATE POLICY tenant_isolation ON "usage_records"
   USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
   WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
 
+CREATE POLICY tenant_isolation ON "courses"
+  USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+  WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+
+CREATE POLICY tenant_isolation ON "students"
+  USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+  WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+
+CREATE POLICY tenant_isolation ON "enrollments"
+  USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+  WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+
+CREATE POLICY tenant_isolation ON "grades"
+  USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+  WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+
 -- Audit log: append-only. The app role may INSERT and SELECT within its tenant,
 -- but never UPDATE or DELETE (no grants + immutability trigger below).
 CREATE POLICY tenant_isolation ON "audit_logs"
@@ -91,6 +107,10 @@ ALTER TABLE "consent_records" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "subscriptions"   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "feature_flags"   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "usage_records"   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "courses"         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "students"        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "enrollments"     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "grades"          ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "audit_logs"      ENABLE ROW LEVEL SECURITY;
 
 -- ─────────────────────────── Audit immutability ───────────────────────────

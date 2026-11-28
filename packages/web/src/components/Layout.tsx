@@ -12,6 +12,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
     navigate('/login');
   };
 
+  const navItems = [
+    { path: '/tenants', label: 'Tenants' },
+    { path: '/memberships', label: 'Memberships' },
+    { path: '/courses', label: 'Courses' },
+    { path: '/students', label: 'Students' },
+    { path: '/enrollments', label: 'Enrollments' },
+    { path: '/grades', label: 'Grades' },
+  ];
+
   return (
     <div className="min-h-screen flex flex-col">
       {user ? (
@@ -22,26 +31,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <span className="text-xl">School Portals</span>
               </Link>
               <nav className="flex items-center gap-4">
-                <Link
-                  to="/tenants"
-                  className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    location.pathname === '/tenants'
-                      ? 'bg-brand text-brand-fg'
-                      : 'text-surface-muted hover:text-surface-fg'
-                  }`}
-                >
-                  Tenants
-                </Link>
-                <Link
-                  to="/memberships"
-                  className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    location.pathname === '/memberships'
-                      ? 'bg-brand text-brand-fg'
-                      : 'text-surface-muted hover:text-surface-fg'
-                  }`}
-                >
-                  Memberships
-                </Link>
+                {navItems.map((item) => (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                      location.pathname === item.path
+                        ? 'bg-brand text-brand-fg'
+                        : 'text-surface-muted hover:text-surface-fg'
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                ))}
                 <Button variant="ghost" size="sm" onClick={handleLogout}>
                   Sign out
                 </Button>

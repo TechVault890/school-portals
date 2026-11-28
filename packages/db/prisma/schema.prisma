@@ -106,6 +106,10 @@ model Tenant {
   subscriptions Subscription[]
   featureFlags  FeatureFlag[]
   usageRecords  UsageRecord[]
+  courses       Course[]
+  students      Student[]
+  enrollments   Enrollment[]
+  grades        Grade[]
 
   @@index([status])
 }
@@ -181,6 +185,7 @@ model User {
   mfaFactors    MfaFactor[]
   auditLogs     AuditLog[]   @relation("AuditActor")
   consents      ConsentRecord[]
+  students      Student[]
 
   @@index([status])
   @@map("users")
@@ -200,6 +205,7 @@ model Membership {
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  coursesAsLecturer Course[] @relation("CourseLecturer")
 
   @@unique([tenantId, userId, role])
   @@index([tenantId])
@@ -312,4 +318,83 @@ model ConsentRecord {
 
   @@index([tenantId, userId, kind])
   @@map("consent_records")
+}
+
+// ─────────────────────────────── School domain ───────────────────────────────
+
+model Course {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  code      String
+  name      String
+  credits   Int      @default(3)
+  lecturerId String? @map("lecturer_id") @db.Uuid
+  status    String   @default("active") // active, archived
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lecturer Membership? @relation("CourseLecturer", fields: [lecturerId], references: [id], onDelete: SetNull)
+  enrollments Enrollment[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@index([lecturerId])
+  @@map("courses")
+}
+
+model Student {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  admissionNo  String   @map("admission_no")
+  status       String   @default("active") // active, suspended, graduated, withdrawn
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enrollments Enrollment[]
+
+  @@unique([tenantId, admissionNo])
+  @@index([tenantId])
+  @@index([userId])
+  @@map("students")
+}
+
+model Enrollment {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  studentId  String   @map("student_id") @db.Uuid
+  courseId   String   @map("course_id") @db.Uuid
+  status     String   @default("active") // active, completed, dropped, withdrawn
+  enrolledAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  grades Grade[]
+
+  @@unique([tenantId, studentId, courseId])
+  @@index([tenantId])
+  @@index([studentId])
+  @@index([courseId])
+  @@map("enrollments")
+}
+
+model Grade {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  enrollmentId String   @map("enrollment_id") @db.Uuid
+  assessment   String   // e.g. "CAT 1", "Final Exam", "Assignment 1"
+  scoreCents   BigInt   @default(0) @map("score_cents") // score stored as integer (e.g. percentage * 100)
+  maxScoreCents BigInt  @default(10000) @map("max_score_cents")
+  recordedAt   DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([enrollmentId])
+  @@map("grades")
 }

@@ -4,6 +4,10 @@ import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { TenantsPage } from './pages/TenantsPage';
 import { MembershipsPage } from './pages/MembershipsPage';
+import { CoursesPage } from './pages/CoursesPage';
+import { StudentsPage } from './pages/StudentsPage';
+import { EnrollmentsPage } from './pages/EnrollmentsPage';
+import { GradesPage } from './pages/GradesPage';
 
 export default function App() {
   return (
@@ -18,6 +22,10 @@ export default function App() {
                 <Route index element={<Navigate to="/tenants" replace />} />
                 <Route path="tenants" element={<TenantsPage />} />
                 <Route path="memberships" element={<MembershipsPage />} />
+                <Route path="courses" element={<CoursesPage />} />
+                <Route path="students" element={<StudentsPage />} />
+                <Route path="enrollments" element={<EnrollmentsPage />} />
+                <Route path="grades" element={<GradesPage />} />
               </Routes>
             </ProtectedRoute>
           </Layout>
